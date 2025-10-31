@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Notes App</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            color: #343a40;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #007bff;
+            margin-bottom: 30px;
+        }
+
+        /* --- Add Note Section --- */
+        #newNoteText {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            resize: vertical;
+            font-size: 1em;
+        }
+
+        #addNoteBtn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background-color 0.2s;
+        }
+
+        #addNoteBtn:hover {
+            background-color: #218838;
+        }
+
+        /* --- Notes List Section --- */
+        #notesContainer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .note-card {
+            background-color: #fff3cd; /* Light yellow background for notes */
+            border: 1px solid #ffeeba;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            white-space: pre-wrap; /* Preserves formatting and wraps text */
+        }
+
+        .note-content {
+            flex-grow: 1;
+            padding-right: 15px;
+            font-size: 1em;
+            line-height: 1.5;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            flex-shrink: 0;
+        }
+
+        .delete-btn:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Simple Notes</h1>
+
+        <textarea id="newNoteText" placeholder="Write your note here..." rows="5"></textarea>
+        <button id="addNoteBtn" onclick="addNote()">Add Note</button>
+
+        <div id="notesContainer">
+            <h2>Your Notes</h2>
+            </div>
+    </div>
+
+    <script>
+        // Key for LocalStorage
+        const LS_NOTES_KEY = 'simpleNotesApp';
+
+        // --- Core Data Functions ---
+
+        // Function to retrieve all notes from LocalStorage (Feature: Persist Data)
+        function getNotes() {
+            const data = localStorage.getItem(LS_NOTES_KEY);
+            // Returns an array of notes or an empty array if nothing is found
+            return data ? JSON.parse(data) : [];
+        }
+
+        // Function to save the current array of notes back to LocalStorage
+        function saveNotes(notes) {
+            localStorage.setItem(LS_NOTES_KEY, JSON.stringify(notes));
+        }
+
+        // --- DOM Rendering ---
+
+        function renderNotes() {
+            const notes = getNotes();
+            const container = document.getElementById('notesContainer');
+            
+            // Clear previous notes
+            container.querySelector('h2').nextElementSibling.remove(); // Remove previous list/message
+
+            if (notes.length === 0) {
+                const message = document.createElement('p');
+                message.textContent = "You don't have any notes yet. Start writing!";
+                container.appendChild(message);
+                return;
+            }
+
+            const notesList = document.createElement('div');
+            notes.reverse().forEach((note, index) => { // Reverse to show newest first
+                // Because we reversed the array, the index here is based on the *reversed* array.
+                // We need the index from the *original* un-reversed array for correct deletion.
+                // The index for deletion is (notes.length - 1 - index) of the original array.
+                const originalIndex = notes.length - 1 - index;
+
+                const noteCard = document.createElement('div');
+                noteCard.className = 'note-card';
+                
+                const content = document.createElement('div');
+                content.className = 'note-content';
+                content.textContent = note;
+
+                const deleteButton = document.createElement('button');
+                deleteButton.className = 'delete-btn';
+                deleteButton.textContent = 'Delete';
+                // Attach the deletion function with the correct original index
+                deleteButton.onclick = () => deleteNote(originalIndex); 
+
+                noteCard.appendChild(content);
+                noteCard.appendChild(deleteButton);
+                notesList.appendChild(noteCard);
+            });
+            
+            container.appendChild(notesList);
+        }
+
+        // --- Feature Implementations ---
+
+        // Feature: Add Notes
+        function addNote() {
+            const noteTextarea = document.getElementById('newNoteText');
+            const newNote = noteTextarea.value.trim();
+
+            if (newNote) {
+                const notes = getNotes();
+                notes.push(newNote); // Add new note
+                
+                saveNotes(notes); // Save to LocalStorage
+                noteTextarea.value = ''; // Clear input
+                renderNotes(); // Refresh the list
+            }
+        }
+
+        // Feature: Delete Notes
+        function deleteNote(index) {
+            const notes = getNotes();
+            
+            // Remove the note at the specified index
+            if (index >= 0 && index < notes.length) {
+                notes.splice(index, 1);
+                saveNotes(notes); // Save updated array
+                renderNotes(); // Refresh the list
+            }
+        }
+
+        // Initial setup: Load and display notes on page load (Feature: Persist Data)
+        document.addEventListener('DOMContentLoaded', () => {
+            // Add a placeholder div for the notes list to avoid errors on first render
+            const container = document.getElementById('notesContainer');
+            const initialDiv = document.createElement('div');
+            container.appendChild(initialDiv);
+            
+            renderNotes();
+        });
+    </script>
+</body>
+</html>
